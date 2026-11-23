@@ -60,8 +60,7 @@ Ranges (CONST VOID *Fdt, A210_PCIE *Pcie)
                  | A210Cell (Data + Index + 4);
     UINT64 Size = ((UINT64)A210Cell (Data + Index + 5) << 32)
                   | A210Cell (Data + Index + 6);
-    if (!Size || Cpu > MAX_UINT64 - Size || Pci > MAX_UINT64 - Size
-        || Region >= 8)
+    if (!Size || Cpu > MAX_UINT64 - Size || Pci > MAX_UINT64 - Size)
       return EFI_UNSUPPORTED;
     if ((Flags & 0x03000000) == 0x01000000)
     {
@@ -88,14 +87,29 @@ Ranges (CONST VOID *Fdt, A210_PCIE *Pcie)
     }
     else
       return EFI_UNSUPPORTED;
-    if (Aperture->Base <= Aperture->Limit)
+    // A window may continue the previous one of the same type.
+    if (Aperture->Base > Aperture->Limit)
+    {
+      Aperture->Base = Pci;
+      Aperture->Translation = Pci - Cpu;
+    }
+    else if (Pci != Aperture->Limit + 1
+             || Aperture->Translation != Pci - Cpu)
       return EFI_UNSUPPORTED;
-    Aperture->Base = Pci;
     Aperture->Limit = Pci + Size - 1;
-    Aperture->Translation = Pci - Cpu;
-    Status = A210PcieAtu (Pcie, Region++, Type, Cpu, Pci, Size);
-    if (EFI_ERROR (Status))
-      return Status;
+    // An iATU region spans at most 4 GiB and cannot cross a 4 GiB boundary.
+    while (Size)
+    {
+      UINT64 Chunk = MIN (Size, SIZE_4GB - (Cpu & (SIZE_4GB - 1)));
+      if (Region >= 8)
+        return EFI_OUT_OF_RESOURCES;
+      Status = A210PcieAtu (Pcie, Region++, Type, Cpu, Pci, Chunk);
+      if (EFI_ERROR (Status))
+        return Status;
+      Cpu += Chunk;
+      Pci += Chunk;
+      Size -= Chunk;
+    }
   }
   return EFI_SUCCESS;
 }
@@ -122,6 +136,7 @@ A210PciInitialize (PCI_ROOT_BRIDGE **Bridges, UINTN *Count)
       Fdt, Node, "zhihe,a210-pcie")) >= 0)
   {
     UINTN Base, Size, Index;
+    UINT64 Window, WindowSize;
     A210_PCIE *Pcie;
     CONST UINT32 *Data;
     INT32 Length;
@@ -140,9 +155,13 @@ A210PciInitialize (PCI_ROOT_BRIDGE **Bridges, UINTN *Count)
     Pcie->Dbi = Base;
     Pcie->Index = Index;
     Pcie->Node = Node;
+    Window = Index ? A210_PCIE1_WINDOW : A210_PCIE0_WINDOW;
+    WindowSize = Index ? A210_PCIE1_WINDOW_SIZE : A210_PCIE0_WINDOW_SIZE;
+    // The configuration window may be anywhere in the 64-bit aperture.
     if (EFI_ERROR (A210Reg (Fdt, Node, 1, &Pcie->Config, &Size))
-        || Size < A210_IATU_ALIGNMENT
-        || Pcie->Config != (Index ? A210_PCIE1_WINDOW : A210_PCIE0_WINDOW)
+        || Size < A210_IATU_ALIGNMENT || Size > WindowSize
+        || Pcie->Config < Window || Pcie->Config - Window > WindowSize - Size
+        || (Pcie->Config & (A210_IATU_ALIGNMENT - 1))
         || EFI_ERROR (A210Reg (Fdt, Node, 2, &Pcie->App, &Size))
         || Pcie->App != A210_PCIE_APP0 + Index * A210_PCIE_APP_STRIDE)
       continue;
