@@ -177,11 +177,10 @@ A210PcieHardwareInit (CONST VOID *Fdt, A210_PCIE *Pcie)
   }
   if ((MmioRead16 (Dbi + Cap + PCIE_LINK_STATUS) & 0xf) < Pcie->Speed)
   {
+    // The request bit does not self-clear on A210, and a Gen1-only
+    // endpoint keeps the link at Gen1; only wait for retraining below.
     MmioOr32 (Dbi + DW_LINK_WIDTH_SPEED, DW_SPEED_CHANGE);
-    Status = A210Wait32 (Dbi + DW_LINK_WIDTH_SPEED,
-                         DW_SPEED_CHANGE, 0, 1000000);
-    if (EFI_ERROR (Status))
-      return Status;
+    MicroSecondDelay (10000);
   }
   // The request can clear before the link has finished retraining.
   Status = A210Wait32 (Dbi + Cap + PCIE_LINK_CONTROL, BIT27, 0, 1000000);
