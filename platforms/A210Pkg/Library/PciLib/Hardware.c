@@ -69,8 +69,9 @@ ConfigurePins (CONST VOID *Fdt, INT32 Node)
         {
           if (A210PropertyIs (Fdt, Child, "function", "gpio0"))
             Mux = 0;
-          else if (A210PropertyIs (Fdt, Child, "function",
-                                   Pin < 28 ? "pcie_x1" : "pcie_x4"))
+          else if (A210PropertyIs (Fdt, Child, "function", "pcie")
+                   || A210PropertyIs (Fdt, Child, "function",
+                                      Pin < 28 ? "pcie_x1" : "pcie_x4"))
             Mux = PAD_PCIE_FUNCTION;
           else
             return EFI_UNSUPPORTED;
