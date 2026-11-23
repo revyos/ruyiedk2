@@ -87,7 +87,8 @@ SetGpio (CONST VOID *Fdt, CONST UINT32 *Spec,
     return EFI_UNSUPPORTED;
   Bus = FdtParentOffset (Fdt, Node);
   Ranges = FdtGetProp (Fdt, Node, "gpio-ranges", &Length);
-  if (!Ranges || Length != 16)
+  // Only the pin controller of the first range is used.
+  if (!Ranges || Length < 16 || Length % 16)
     return EFI_UNSUPPORTED;
   PadNode = FdtNodeOffsetByPhandle (Fdt, A210Cell (Ranges));
   if (!A210NodeEnabled (Fdt, PadNode))
