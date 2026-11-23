@@ -155,8 +155,9 @@ A210PcieHardwareInit (CONST VOID *Fdt, A210_PCIE *Pcie)
                    BIT5 | ((Pcie->Lanes * 2 - 1) << 16));
   MmioAndThenOr32 (Dbi + DW_LINK_WIDTH_SPEED,
                    ~(0x1fU << 8), BIT8);
+  // Keep the ASPM support of the core; the OS decides what to enable.
   MmioAndThenOr32 (Dbi + Cap + PCIE_LINK_CAP,
-                   ~(0xfU | (0x3fU << 4) | (3U << 10)),
+                   ~(0xfU | (0x3fU << 4)),
                    Pcie->Speed | (Pcie->Lanes << 4));
   MmioAnd16 (Dbi + Cap + PCIE_LINK_CONTROL, (UINT16)~3U);
   MmioAndThenOr16 (Dbi + Cap + PCIE_LINK_CONTROL2,
