@@ -33,29 +33,37 @@
 STATIC EFI_STATUS
 ReferenceClock (CONST VOID *Fdt, INT32 Node)
 {
-  CONST UINT32 *Data;
+  CONST UINT32 *Data, *Gates[4];
   INT32 Length, Ref;
+  UINTN Count = 0;
   EFI_STATUS Status;
-  // The E16 binding describes an APB gate and a 100 MHz reference.
+  // The E16 binding describes an APB gate and a 100 MHz reference. The
+  // carrier may feed the reference through a chain of GPIO gates.
   Data = FdtGetProp (Fdt, Node, "clocks", &Length);
   if (!Data || Length != 12)
     return EFI_UNSUPPORTED;
   Ref = FdtNodeOffsetByPhandle (Fdt, A210Cell (Data + 2));
-  if (A210PropertyIs (Fdt, Ref, "compatible", "gpio-gate-clock"))
+  while (A210PropertyIs (Fdt, Ref, "compatible", "gpio-gate-clock"))
   {
     Data = FdtGetProp (Fdt, Ref, "enable-gpios", &Length);
-    if (!Data || Length != 12)
+    if (!Data || Length != 12 || Count == ARRAY_SIZE (Gates))
       return EFI_UNSUPPORTED;
-    Status = A210Gpio (Fdt, Data, TRUE, TRUE);
-    if (EFI_ERROR (Status))
-      return Status;
+    Gates[Count++] = Data;
     Ref = A210Reference (Fdt, Ref, "clocks");
   }
   if (!A210PropertyIs (Fdt, Ref, "compatible", "fixed-clock"))
     return EFI_UNSUPPORTED;
   Data = FdtGetProp (Fdt, Ref, "clock-frequency", &Length);
-  return Data && Length == 4 && A210Cell (Data) == 100000000
-             ? EFI_SUCCESS : EFI_UNSUPPORTED;
+  if (!Data || Length != 4 || A210Cell (Data) != 100000000)
+    return EFI_UNSUPPORTED;
+  // Enable from the oscillator side towards the PHY.
+  while (Count)
+  {
+    Status = A210Gpio (Fdt, Gates[--Count], TRUE, TRUE);
+    if (EFI_ERROR (Status))
+      return Status;
+  }
+  return EFI_SUCCESS;
 }
 
 STATIC EFI_STATUS
