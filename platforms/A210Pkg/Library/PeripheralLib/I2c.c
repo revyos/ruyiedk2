@@ -3,6 +3,7 @@
 #include <A210.h>
 #include <Library/A210PeripheralLib.h>
 #include <Library/A210ScmiLib.h>
+#include <Library/DebugLib.h>
 #include <Library/FdtLib.h>
 #include <Library/IoLib.h>
 #include <Library/TimerLib.h>
@@ -29,7 +30,8 @@
 #define IC_RESTART BIT10
 #define IC_MASTER_STANDARD (BIT0 | BIT1 | BIT5 | BIT6)
 
-#define I2C_TIMEOUT_NS 2000000ULL
+#define I2C_TIMEOUT_NS 20000000ULL
+#define I2C_ATTEMPTS 3
 
 STATIC BOOLEAN
 Expired (UINT64 Start)
@@ -177,7 +179,14 @@ A210I2cByte (CONST A210_I2C_DEVICE *Device, UINT8 Register,
     return EFI_INVALID_PARAMETER;
   // Resolve the DT once; never scan it from the Type-C polling path.
   Tpl = gBS->RaiseTPL (TPL_NOTIFY);
-  Status = I2cByte (Device->Address, Device->ClockHz, Register, Data, Read);
+  for (UINTN Attempt = 0; Attempt < I2C_ATTEMPTS; Attempt++)
+  {
+    Status = I2cByte (Device->Address, Device->ClockHz, Register, Data, Read);
+    if (Status != EFI_TIMEOUT)
+      break;
+    DEBUG ((DEBUG_WARN, "A210 I2C %x: timeout, attempt %u\n",
+            Device->Address, Attempt + 1));
+  }
   gBS->RestoreTPL (Tpl);
   return Status;
 }
