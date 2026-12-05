@@ -75,7 +75,7 @@
   gEfiMdeModulePkgTokenSpaceGuid.PcdSerialRegisterBase|0x08401000
   gEfiMdeModulePkgTokenSpaceGuid.PcdSerialRegisterStride|4
   gEfiMdeModulePkgTokenSpaceGuid.PcdSerialRegisterAccessWidth|32
-  gEfiMdeModulePkgTokenSpaceGuid.PcdSerialClockRate|24000000
+  gEfiMdeModulePkgTokenSpaceGuid.PcdSerialClockRate|100000000
   gEfiMdeModulePkgTokenSpaceGuid.PcdSerialBaudRate|115200
   gEfiMdeModulePkgTokenSpaceGuid.PcdSerialUseHardwareFlowControl|FALSE
   gEfiMdeModulePkgTokenSpaceGuid.PcdImageProtectionPolicy|0
